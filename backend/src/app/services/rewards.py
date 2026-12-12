@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -80,13 +81,19 @@ class AchievementDef:
         return sum(1 for t in self.tiers if value >= t)
 
 
+def describe(template: str, n: int) -> str:
+    """Fill in the threshold, singular when it is 1 ("Complete 1 lesson", not "1 lessons")."""
+    text = template.format(n=n)
+    return re.sub(rf"\b{n} (\w+?)s\b", rf"{n} \1", text) if n == 1 else text
+
+
 def achievement_view(defn: AchievementDef, value: int) -> dict[str, Any]:
     tier = defn.tier_for(value)
     next_goal = defn.tiers[tier] if tier < len(defn.tiers) else defn.tiers[-1]
     return {
         "key": defn.key,
         "title": defn.title,
-        "description": defn.description.format(n=next_goal),
+        "description": describe(defn.description, next_goal),
         "icon": defn.icon,
         "color": defn.color,
         "tier": tier,

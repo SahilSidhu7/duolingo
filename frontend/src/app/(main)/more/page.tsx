@@ -18,12 +18,12 @@ export default function MorePage() {
         <p className="text-muted">These features are on the roadmap. Stay tuned!</p>
       </div>
       {SOON.map((s) => (
-        <div key={s.title} className="flex items-center justify-between rounded-2xl border-2 border-line p-5">
+        <div key={s.title} className="flex items-center justify-between gap-3 rounded-2xl border-2 border-line p-5">
           <div>
             <h2 className="text-lg font-black text-ink-strong">{s.title}</h2>
             <p className="text-muted">{s.body}</p>
           </div>
-          <span className="rounded-lg bg-surface-2 px-3 py-1 text-xs font-black uppercase tracking-wider text-faint">Coming soon</span>
+          <span className="shrink-0 whitespace-nowrap rounded-lg bg-surface-2 px-3 py-1 text-xs font-black uppercase tracking-wider text-faint">Coming soon</span>
         </div>
       ))}
       <Link href="/settings/" className="text-center font-extrabold uppercase text-blue">

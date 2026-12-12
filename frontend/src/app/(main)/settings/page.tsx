@@ -58,7 +58,7 @@ export default function SettingsPage() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={30}
-            className="flex-1 rounded-xl border-2 border-line bg-surface-2 px-4 py-2 text-lg text-ink-strong outline-none focus:border-sel-line"
+            className="min-w-0 flex-1 rounded-xl border-2 border-line bg-surface-2 px-4 py-2 text-lg text-ink-strong outline-none focus:border-sel-line"
           />
           <Button
             variant="secondary"

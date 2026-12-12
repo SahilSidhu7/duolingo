@@ -49,9 +49,9 @@ export default function ShopPage() {
       <p className="-mt-4 text-muted">Gems are earned in lessons and chests. Real purchases are not available in this demo.</p>
       <h2 className="border-b-2 border-line pb-2 text-xl font-black text-ink-strong">Power-ups</h2>
       {data.items.map((item) => (
-        <div key={item.key} className="flex items-center gap-5 border-b-2 border-line pb-6">
-          {ICONS[item.icon]}
-          <div className="flex-1">
+        <div key={item.key} className="flex items-center gap-3 border-b-2 border-line pb-6 sm:gap-5">
+          <div className="shrink-0">{ICONS[item.icon]}</div>
+          <div className="min-w-0 flex-1">
             <h3 className="text-lg font-black text-ink-strong">{item.title}</h3>
             <p className="text-muted">{item.description}</p>
             {item.max !== undefined && (
@@ -60,10 +60,10 @@ export default function ShopPage() {
               </p>
             )}
           </div>
-          <Button variant="outline" disabled={!item.available || busy === item.key || data.gems < item.cost} onClick={() => buy(item)}>
+          <Button variant="outline" className="shrink-0 whitespace-nowrap" disabled={!item.available || busy === item.key || data.gems < item.cost} onClick={() => buy(item)}>
             {item.available ? (
               <>
-                Get for: <GemIcon size={18} /> <span className="text-blue">{item.cost}</span>
+                <span className="hidden sm:inline">Get for:</span> <GemIcon size={18} /> <span className="text-blue">{item.cost}</span>
               </>
             ) : (
               "Full"

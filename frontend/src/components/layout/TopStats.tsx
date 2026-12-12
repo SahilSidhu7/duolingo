@@ -17,6 +17,9 @@ export function TopStats({ className }: { className?: string }) {
   const { data: me } = useMe();
   const [open, setOpen] = useState<Panel>(null);
   const ref = useRef<HTMLDivElement>(null);
+  // Touch taps also fire mouseenter; remember the real pointer so a tap toggles
+  // the panel instead of hover-opening it and then click-closing it.
+  const pointer = useRef<string>("mouse");
 
   useEffect(() => {
     const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(null);
@@ -27,16 +30,23 @@ export function TopStats({ className }: { className?: string }) {
   if (!me) return <div className={clsx("h-12", className)} />;
 
   const item = (key: Exclude<Panel, null>, content: React.ReactNode, label: string) => (
-    <div className="relative" onMouseEnter={() => setOpen(key)} onMouseLeave={() => setOpen(null)}>
+    <div
+      className="relative"
+      onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(key)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(null)}
+    >
       <button
         aria-label={label}
-        onClick={() => setOpen(open === key ? null : key)}
+        aria-expanded={open === key}
+        onPointerDown={(e) => (pointer.current = e.pointerType)}
+        onClick={() => setOpen(pointer.current === "mouse" ? key : open === key ? null : key)}
         className="flex h-11 items-center gap-2 rounded-xl px-2 text-[17px] font-extrabold hover:bg-surface-2"
       >
         {content}
       </button>
       {open === key && (
-        <div className="absolute right-1/2 top-full z-30 w-[340px] max-w-[90vw] translate-x-1/2 pt-2 md:right-0 md:translate-x-0">
+        // Phones: a full-width sheet under the top bar, so no panel hangs off-screen.
+        <div className="fixed inset-x-3 top-14 z-30 pt-2 md:absolute md:inset-x-auto md:right-0 md:top-full md:w-[340px]">
           <div className="rounded-2xl border-2 border-line bg-bg p-5 shadow-xl">
             {key === "course" && <CoursePanel />}
             {key === "streak" && <StreakPanel />}

@@ -70,20 +70,20 @@ export function Sidebar() {
 
 export function MobileNav() {
   const pathname = usePathname();
-  const items = NAV.filter((n) => n.href !== "/more/" && n.href !== "/quests/");
+  // Every section, More included (it links to Settings), so nothing is desktop-only.
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t-2 border-line bg-bg md:hidden">
-      {items.map(({ href, label, Icon }) => (
+    <nav className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t-2 border-line bg-bg px-1 pb-[env(safe-area-inset-bottom)] md:hidden">
+      {NAV.map(({ href, label, Icon }) => (
         <Link
           key={href}
           href={href}
           aria-label={label}
           className={clsx(
-            "flex h-12 w-14 items-center justify-center rounded-xl border-2",
+            "flex h-12 min-w-0 max-w-14 flex-1 items-center justify-center rounded-xl border-2",
             isActive(pathname, href) ? "border-sel-line bg-sel-bg" : "border-transparent",
           )}
         >
-          <Icon size={30} />
+          <Icon size={28} />
         </Link>
       ))}
     </nav>
