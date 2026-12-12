@@ -1,135 +1,185 @@
-# Duolingo clone: a Duolingo-style language learning app
+# Duolingo clone
 
-**Live demo:** https://duolingo.sahilsidhu.pro
+A full-stack, gamified language-learning web app that recreates the Duolingo experience: the learning path, the lesson loop and the gamification around it.
 
-This is a full-stack, gamified language-learning web app modelled on the Duolingo experience. It includes:
-- a learning path of units and skills, with a zig-zag node layout
-- a lesson player with 5 exercise types
-- XP, streaks with freezes, hearts with regeneration, a daily goal and gems
-- a league leaderboard, a profile with achievements, quests, a shop, settings and dark mode
+- **Live demo:** https://duolingo.sahilsidhu.pro
+- **Source:** https://github.com/SahilSidhu7/duolingo
 
-There are two courses:
-- **French** for English speakers
-- **English** for French speakers, with its instructions written in French
+> **Unofficial educational clone.** Built for a take-home assignment; not affiliated with or endorsed by Duolingo, Inc. None of Duolingo's artwork, fonts or sounds are used. The mascot ("Pip"), icons, favicon and course content are original, sounds are generated in the browser with WebAudio, and the font is the free Nunito.
 
-You switch between them with the flag in the top bar.
+## Contents
 
-> This is an unofficial educational clone built for a take-home assignment. It is not affiliated with or endorsed by Duolingo, Inc. The app carries the Duolingo name, but none of Duolingo's artwork is used. All of these are original:
-> - the text wordmark (set in Nunito) and the "Pip" mascot
-> - the icons, and sounds generated with WebAudio
-> - the course content
->
-> The font is the free Nunito.
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Architecture](#architecture)
+- [Running locally](#running-locally)
+- [Deploying to Cloudflare](#deploying-to-cloudflare)
+- [Database schema](#database-schema)
+- [API overview](#api-overview)
+- [Game rules](#game-rules)
+- [Assumptions and trade-offs](#assumptions-and-trade-offs)
 
----
+## Features
+
+**Learning**
+- A learning path of units and skills laid out in a zig-zag, with locked, current and completed nodes, treasure chests and unit reviews.
+- A full-screen lesson player with 5 exercise types:
+  - multiple choice, including a picture-card variant
+  - tap the word tiles to translate
+  - match the pairs
+  - fill in the blank
+  - type the answer, with an accent keyboard for French
+- Instant green or red feedback, a combo counter, and wrong exercises re-queued at the end of the lesson.
+- Lesson-complete and streak screens, plus an out-of-hearts modal.
+- Text-to-speech audio for prompts, and keyboard shortcuts: number keys to pick an answer, Enter to check or continue.
+- Two courses, switched with the flag in the top bar:
+  - **French** for English speakers
+  - **English** for French speakers, with its instructions in French
+
+**Gamification**
+- XP, a daily goal, and streaks with streak freezes.
+- Hearts that regenerate over time.
+- Gems, earned in lessons and chests and spent in a mocked shop.
+- A weekly Bronze League leaderboard with promotion and demotion zones.
+- A profile with stats, a 7-day XP chart and tiered achievements.
+- Daily quests.
+
+**Everything else**
+- Settings for the daily goal, sound, dark mode and display name. It also has **Simulate next day**, for testing streaks without waiting, and **Reset progress**.
+- A responsive layout:
+  - **Desktop:** a sidebar and a right-hand rail.
+  - **Mobile:** a top stats bar, full-width popovers and a bottom navigation bar with every section.
 
 ## Tech stack
 
 | Layer | Choice |
 |---|---|
-| Frontend | Next.js 16 (App Router, TypeScript), static export<br>Tailwind CSS v4, motion (animations), TanStack Query<br>canvas-confetti, Web Speech API (text-to-speech) |
-| Backend | FastAPI (Python 3.12+) with Pydantic request models |
-| Database | SQLite: **Cloudflare D1** in production, a local SQLite file in dev and tests |
-| Hosting | One **Cloudflare Worker**. A Python Worker runs FastAPI on `/api/*`; Workers static assets serve the Next.js export for everything else. Custom domain on Cloudflare DNS. |
-| Tests | pytest: business rules, plus the API flow against SQLite |
+| Frontend | Next.js 16 (App Router, TypeScript), built as a static export<br>Tailwind CSS v4, motion (animations), TanStack Query, canvas-confetti, Web Speech API |
+| Backend | FastAPI (Python 3.12+) with Pydantic models |
+| Database | SQLite: **Cloudflare D1** in production, a local SQLite file in development and tests |
+| Hosting | One **Cloudflare Worker**: a Python Worker runs FastAPI on `/api/*`, and Workers static assets serve the frontend |
+| Tests | pytest for the game rules and the full API flow; TypeScript type-checking and ESLint on the frontend |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
   B[Browser] -->|duolingo.sahilsidhu.pro| W[Cloudflare Worker]
-  W -->|"/api/*" run_worker_first| F[FastAPI app<br/>Python Worker / Pyodide]
   W -->|everything else| A[Static assets<br/>Next.js export]
+  W -->|"/api/*"| F[FastAPI<br/>Python Worker]
   F --> D[(Cloudflare D1<br/>SQLite)]
 ```
 
-- **Same origin, so no CORS.** One `wrangler deploy` ships both the frontend and the API.
-- **Placement next to the database.** `placement.region` in `wrangler.jsonc` runs the Worker in the cloud region nearest the D1 database (APAC) rather than at the visitor's edge location. Each API request makes several sequential queries, so this saves a long round trip per query.
-- **Layered backend** (`backend/src/app`):
-  - `routers/` (HTTP) → `services/` (business rules) → `repositories/` (SQL) → `db.py`.
-  - `db.py` defines a small `Database` protocol with two adapters. `D1Database` wraps the Worker binding; `SqliteDatabase` serves uvicorn and pytest. The same code runs in both places.
-- **Instant feedback, server-authoritative grading.** Each exercise is sent to the browser with its solution. `src/lib/grading.ts` mirrors the Python grader, so the green or red feedback bar appears the moment Check is pressed, with no network wait.
-  - Each answer is then sent to the API in the background, in order. The API re-grades it and alone decides hearts, XP and lesson completion; if it disagrees with the browser, the browser takes the server's heart count.
-  - The lesson result is saved as soon as the last exercise is solved, so the summary is ready when the learner presses Continue.
-- **Lazy, time-based state.** Heart regeneration, streak breaks and freezes, and bot leaderboard XP are all computed when they are read. This means no cron jobs are needed.
-- **Simulated days.** "Today" for a learner is the real date plus `users.day_offset`. *Settings → Simulate next day* lets you test streaks, freezes and the daily goal without waiting.
-- **Frontend:**
-  - TanStack Query hooks (`src/hooks/queries.ts`) over a typed fetch client (`src/lib/api.ts`).
-  - The lesson player is a `useReducer` state machine: answering → feedback → next, complete or failed. A wrong exercise is re-queued at the end of the lesson, as on Duolingo.
+**One Worker, one origin.**
+- The frontend and API are served from the same domain, so no CORS setup is needed.
+- A single deploy ships both.
+
+**Placed next to the database.**
+- `placement.region` in `wrangler.jsonc` runs the API in the cloud region nearest the D1 database (Asia-Pacific) instead of at the visitor's nearest edge location.
+- Each request makes several sequential queries, so this saves a long round trip on every one; measured, it cut about a second per request.
+
+**Layered backend** (`backend/src/app`):
+- `routers/` (HTTP) → `services/` (game rules, no SQL) → `repositories/` (SQL) → `db.py`.
+- `db.py` defines a small `Database` protocol with two adapters:
+  - `D1Database` wraps the Worker binding.
+  - `SqliteDatabase` serves uvicorn and pytest.
+- The same application code runs in both places.
+
+**Instant feedback, server-authoritative results.**
+- Each exercise reaches the browser with its solution.
+- `frontend/src/lib/grading.ts` mirrors the Python grader, so feedback appears the moment Check is pressed.
+- Answers are then sent to the API in the background, in order.
+- The server re-grades every answer and alone decides hearts, XP, streaks and lesson completion. If it ever disagrees with the browser, the browser adopts the server's heart count.
+- The lesson result is saved as soon as the last exercise is solved, so the summary is ready by the time Continue is pressed.
+
+**State computed on read.**
+- Heart regeneration, streak breaks and freezes, and the bots' leaderboard XP are worked out from timestamps when they are read.
+- So no scheduled jobs are needed.
+
+**Simulated days.**
+- A learner's "today" is the real date plus `users.day_offset`.
+- *Settings → Simulate next day* moves it forward.
+
+**Frontend:**
+- Typed TanStack Query hooks (`src/hooks/queries.ts`) sit over a small fetch client (`src/lib/api.ts`).
+- The lesson player is a `useReducer` state machine: answering → feedback → next exercise, then complete or failed.
 
 ### Repository layout
 
 ```
-frontend/                 Next.js app
-  src/app/(main)/         learn, practice, leaderboard, quests, shop, profile, settings, more
-  src/app/lesson/         full-screen lesson player
-  src/components/         ui/, layout/, path/, lesson/ (+ lesson/exercises/*)
-  src/hooks, src/lib      query hooks, API client, sound, speech
+frontend/
+  src/app/(main)/          learn, practice, leaderboard, quests, shop, profile, settings, more
+  src/app/lesson/          full-screen lesson player
+  src/components/          ui/, layout/, path/, lesson/ and lesson/exercises/
+  src/hooks/, src/lib/     query hooks, API client, grading, sound, speech
+  scripts/                 post-build fix for prefetch files (see below)
 backend/
-  src/entry.py            Worker entrypoint (asgi.entrypoint(app))
-  src/app/                FastAPI app: routers, services, repositories, db adapters
-  src/content/            course content (topics) + exercise generator + bots/achievements
-  scripts/build_seed.py   generates migrations/0002_seed.sql from src/content
-  migrations/             0001_init.sql (schema), 0002_seed.sql (content + demo data)
-  tests/                  pytest
-  wrangler.jsonc          Worker, D1 binding, assets, custom domain
+  src/entry.py             Worker entry point
+  src/app/                 FastAPI app: routers, services, repositories, database adapters
+  src/content/             course content, exercise generator, achievements, bots, demo learner
+  scripts/build_seed.py    generates migrations/0002_seed.sql from src/content
+  migrations/              0001_init.sql (schema), 0002_seed.sql (content and demo data)
+  tests/                   pytest suite
+  wrangler.jsonc           Worker config: D1 binding, static assets, placement, custom domain
 ```
 
-## Getting started (local)
+## Running locally
 
-Prerequisites: Node 20+ and Python 3.12+. For Worker parity or deploys you also need [uv](https://docs.astral.sh/uv/).
+You need Node 20+ and Python 3.12+.
 
-### 1. Backend (FastAPI + local SQLite)
+**1. Backend** (FastAPI with a local SQLite file):
 
 ```bash
 cd backend
 python -m venv .venv
-.venv/Scripts/activate          # Windows  (macOS/Linux: source .venv/bin/activate)
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install fastapi uvicorn pytest httpx
 uvicorn app.main:app --app-dir src --port 8000
 ```
 
-On first start the backend creates `backend/local.db` and applies both migrations. To use a different file, set `LINGO_LOCAL_DB`.
+- On first start the backend creates `backend/local.db` and applies both migrations. Set `LINGO_LOCAL_DB` to use a different file.
+- Interactive API docs are at http://localhost:8000/api/v1/docs.
 
-Interactive API docs are served at http://localhost:8000/api/v1/docs.
-
-### 2. Frontend
+**2. Frontend:**
 
 ```bash
 cd frontend
 npm install
-npm run dev                     # http://localhost:3000 (proxies /api -> :8000)
+npm run dev                      # http://localhost:3000, proxies /api to port 8000
 ```
 
-### Tests and checks
+**Tests and checks:**
 
 ```bash
-cd backend && python -m pytest          # 16 tests
+cd backend && python -m pytest                              # 17 tests
 cd frontend && npx tsc --noEmit && npm run lint && npm run build
 ```
 
-### Regenerating seed content
-
-Course content lives in `backend/src/content/`. After editing it, run:
+**Changing the course content.** The words and sentences live in `backend/src/content/`. After editing them, regenerate the seed migration:
 
 ```bash
-cd backend && python scripts/build_seed.py   # rewrites migrations/0002_seed.sql
+cd backend && python scripts/build_seed.py
 ```
 
 ## Deploying to Cloudflare
 
+Deploying also needs [uv](https://docs.astral.sh/uv/) and a Cloudflare account (`npx wrangler login`).
+
 ```bash
-cd frontend && npm run build                                  # -> frontend/out
+cd frontend && npm run build                       # static export to frontend/out
 cd ../backend
-uv sync                                                       # installs workers-py (pywrangler)
-npx wrangler d1 create lingo                                  # put the id in wrangler.jsonc
+uv sync                                            # installs pywrangler (workers-py)
+npx wrangler d1 create lingo                       # copy the database id into wrangler.jsonc
 npx wrangler d1 migrations apply lingo --remote
 uv run pywrangler deploy
 ```
 
-- `npm run build` also runs `scripts/flatten-segments.mjs`. Next.js exports route prefetch data as nested folders, but the browser requests flat, dot-joined file names, so the script writes those copies. Without them every link prefetch returns 404.
-- `uv run pywrangler dev` runs the Worker locally against a local D1. Apply the migrations first with `--local`.
-- `wrangler.jsonc` binds the custom domain `duolingo.sahilsidhu.pro` as a Worker custom domain. The DNS zone is on Cloudflare.
+- **Local Worker:** `uv run pywrangler dev` runs the Worker against a local D1. Apply the migrations with `--local` first.
+- **Prefetch files:** `npm run build` also runs `scripts/flatten-segments.mjs`.
+  - Next.js exports each route's prefetch data in nested folders, but the browser requests flat, dot-joined file names.
+  - The script writes those copies. Without them every link prefetch returns 404.
+- **Domain:** the custom domain is bound in `wrangler.jsonc`, and its DNS is on Cloudflare.
+- **Internal names:** the Worker and the D1 database are still called `lingo`, the project's working name. These names are never shown to visitors.
 
 ## Database schema
 
@@ -152,92 +202,104 @@ erDiagram
   achievements ||--o{ user_achievements : ""
 ```
 
-| Table | Purpose / key columns |
+| Table | Purpose and key columns |
 |---|---|
-| `courses` | `learning_lang`, `from_lang`, `title`, `flag`, `ui_strings_json` (localized instructions) |
+| `courses` | `learning_lang`, `from_lang`, `title`, `flag`, `ui_strings_json` (instructions in the learner's language) |
 | `units` | `course_id`, `position`, `title`, `description`, `color` |
-| `skills` | `unit_id`, `position`, `title`, `icon`, `kind` (lesson / chest / review), `lesson_count` |
+| `skills` | `unit_id`, `position`, `title`, `icon`, `kind` (lesson, chest or review), `lesson_count` |
 | `lessons` | `skill_id`, `position` |
-| `exercises` | `lesson_id`, `type`, `prompt`, `payload_json` (what the client sees), `solution_json` (server only), `tts_text`, `tts_lang` |
+| `exercises` | `lesson_id`, `type`, `prompt`, `payload_json` (the exercise), `solution_json` (accepted answers), `tts_text`, `tts_lang` |
 | `users` | profile and game state:<br>`xp_total`, `gems`<br>`hearts`, `hearts_updated_at`<br>`streak_count`, `longest_streak`, `streak_last_date`, `streak_freezes`<br>`daily_goal_xp`, `day_offset`, `active_course_id`, `settings_json`, `is_bot` |
-| `user_courses` | enrollment and per-course XP |
-| `user_skill_progress` | `lessons_completed`, `crowns`, `completed_at`. Skill state (locked / available / completed) is **derived** from this table and path order. |
-| `lesson_attempts` | `mode` (lesson / practice), `status` (in_progress / completed / failed / quit), the exercise list, counters, `xp_earned` |
-| `attempt_answers` | every graded answer, which feeds mistake-based practice |
-| `xp_events` | `amount`, `source`, `local_date`. This table drives the daily goal, the weekly league and the 7-day chart. |
-| `achievements`, `user_achievements` | tiered achievements (metric + `tiers_json`) and the tier each user has unlocked |
+| `user_courses` | course enrollment and XP per course |
+| `user_skill_progress` | `lessons_completed`, `crowns`, `completed_at`. Whether a skill is locked, current or completed is derived from this and the path order, not stored. |
+| `lesson_attempts` | `mode` (lesson or practice), `status` (in_progress, completed, failed or quit), the exercise list, answer counters, `xp_earned` |
+| `attempt_answers` | every graded answer; feeds mistake-based practice |
+| `xp_events` | `amount`, `source`, `local_date`; drives the daily goal, the weekly league and the 7-day chart |
+| `achievements`, `user_achievements` | tiered achievement definitions and the tier each user has reached |
 
-There are 5 exercise types, enforced by a CHECK constraint:
-- `multiple_choice`, which includes the picture-card variant
-- `translate`: tap word tiles to build the answer
-- `match_pairs`
-- `fill_blank`
-- `type_answer`
+The 5 exercise types (`multiple_choice`, `translate`, `match_pairs`, `fill_blank`, `type_answer`) are enforced by a CHECK constraint.
 
 ## API overview
 
-Base path `/api/v1`. All endpoints take and return JSON. OpenAPI docs are served at `/api/v1/docs`.
+- **Base path:** `/api/v1`. Every endpoint takes and returns JSON.
+- **Docs:** OpenAPI docs are served at `/api/v1/docs`.
 
 | Method | Path | Description |
 |---|---|---|
 | GET | `/health` | liveness check |
-| GET | `/me` | learner: live hearts and regen timer, streak, today's XP vs goal, gems, active course |
+| GET | `/me` | the learner: hearts and regeneration timer, streak, today's XP against the goal, gems, active course |
 | PATCH | `/me/settings` | display name, daily goal, sound, dark mode, motivational messages |
 | GET | `/courses` | courses and enrollment |
 | PUT | `/me/course` | switch the active course |
-| GET | `/path` | units → skills with state, crowns and progress for the active course |
-| POST | `/skills/{id}/attempts` | start the next lesson of a skill (403 if locked, 409 if out of hearts) → attempt with exercises, no solutions |
-| POST | `/skills/{id}/chest` | open a reached chest (+gems) |
-| POST | `/practice/attempts` | practice session built from past mistakes and completed content |
-| POST | `/attempts/{id}/answers` | grade one answer → `correct`, `solution`, typo or accent note, hearts left, `failed` |
-| POST | `/attempts/{id}/complete` | award XP and gems; update streak, progress and achievements → summary |
-| POST | `/attempts/{id}/quit` | abandon an attempt |
+| GET | `/path` | units and skills of the active course, with state, crowns and progress |
+| POST | `/skills/{id}/attempts` | start the skill's next lesson; 403 if locked, 409 if out of hearts. Returns the exercises with their solutions. |
+| POST | `/skills/{id}/chest` | open a reached chest for gems |
+| POST | `/practice/attempts` | start practice built from past mistakes and completed content |
+| POST | `/attempts/{id}/answers` | record and re-grade one answer. Returns whether it was correct, the solution, any typo or accent note, and the hearts left. |
+| POST | `/attempts/{id}/complete` | award XP and gems; update streak, progress and achievements. Returns the lesson summary. |
+| POST | `/attempts/{id}/quit` | abandon a lesson |
 | POST | `/hearts/refill` | refill hearts for 350 gems |
-| GET | `/leaderboard` | weekly league standings, with promotion and demotion zones |
-| GET | `/users/{username}` | public profile: stats, achievements, 7-day XP, courses |
+| GET | `/leaderboard` | this week's league standings |
+| GET | `/users/{username}` | profile: stats, achievements, 7-day XP, courses |
 | GET | `/achievements` | all achievements with progress |
-| GET | `/quests` | daily quests |
-| GET / POST | `/shop`, `/shop/purchase` | mocked shop: streak freeze, heart refill |
+| GET | `/quests` | today's quests |
+| GET, POST | `/shop`, `/shop/purchase` | mocked shop: streak freeze, heart refill |
 | POST | `/debug/advance-day` | simulate the next day |
 | POST | `/debug/reset` | reset the demo learner |
 
 ## Game rules
 
-- **Hearts:**
-  - Max 5. You lose one per wrong answer in lessons; practice never costs hearts and earns one back.
-  - One heart regenerates every 30 minutes.
-  - At 0 hearts the lesson fails and the out-of-hearts modal offers a gem refill or practice.
-- **Grading:**
-  - Answers are normalized for case, punctuation, whitespace, apostrophes and ligatures (œ).
-  - Accepted alternatives are allowed.
-  - An answer that differs only in accents is accepted with a note.
-  - A small typo (one OSA edit, or two in longer answers) on typed answers is accepted with a "you have a typo" note.
-- **XP and gems:**
-  - A lesson gives 10 XP, plus 5 if it is perfect. Practice gives 5 XP.
-  - A lesson also gives 5 gems; a chest gives 20.
-- **Streak:**
-  - The first completed lesson of a (simulated) day extends the streak.
-  - Each missed day consumes a streak freeze if you own one; otherwise the streak resets.
-  - Freezes cost 200 gems, and you can hold at most 2.
-- **Unlocks:** skills unlock in path order. A skill is completed once all of its lessons are done. A chest opens when you reach it.
-- **League:**
-  - The Bronze League is the learner plus 15 bots, ranked by XP this week.
-  - The top 5 are promoted and the bottom 3 are demoted.
-  - Bot XP grows deterministically each day.
-- **Achievements** are tiered, unlock when a lesson is completed and are celebrated on the completion screen:
+**Hearts**
+- You have at most 5.
+- You lose one per wrong answer in a lesson; practice never costs hearts, and finishing practice earns one back.
+- One heart regenerates every 30 minutes.
+- At 0 hearts the lesson stops and the out-of-hearts modal offers a refill for gems or a practice session.
+
+**Grading**
+- Answers are compared after normalizing case, punctuation, spacing, apostrophes and the œ ligature.
+- Several correct phrasings can be accepted for one exercise.
+- An answer that differs only in accents is accepted with a reminder.
+- On typed answers, a small typo is accepted with a "You have a typo" note: one edit, or two in longer sentences.
+
+**XP and gems**
+- A lesson gives 10 XP, plus 5 if it had no mistakes; practice gives 5 XP.
+- A lesson gives 5 gems; a chest gives 20.
+
+**Streak**
+- The first lesson completed each day extends the streak.
+- Each missed day uses a streak freeze if you have one; otherwise the streak resets.
+- Freezes cost 200 gems, and you can hold up to 2.
+
+**Unlocks**
+- Skills unlock in path order.
+- A skill is complete once all of its lessons are done.
+
+**League**
+- You compete against 15 bots on XP earned this week.
+- The top 5 are promoted and the bottom 3 demoted.
+- Bots gain XP each day on a fixed, deterministic pattern.
+
+**Achievements**
+- Achievements are tiered, checked when a lesson is completed and celebrated on the summary screen:
   - Wildfire (streak)
   - Sage (XP)
   - Scholar (skills)
-  - Sharpshooter (perfect lessons)
+  - Sharpshooter (lessons with no mistakes)
   - Polyglot (courses)
 
 ## Assumptions and trade-offs
 
-- **No authentication.** A single demo learner, `alex_learns` (user 1), is resolved by one dependency (`deps.get_learner`), so real auth would only need to replace that function.
-  - The demo learner starts partway through Unit 1 of French with a 6-day streak, so every feature can be seen right away.
-  - *Settings → Reset progress* restores that state.
-- **One shared demo account on the hosted site.** Every visitor sees and changes the same learner. Use Reset to return to the starting state.
-- **Generated content.** Vocabulary and sentences are written once per topic, and `build_seed.py` turns them into a deterministic mix of all 5 exercise types. In total that is 3 units per course, 12 skills and 636 exercises across both courses.
-- **Mocked features.** Gems, the shop, Super, speaking exercises and friends are mocked or shown as placeholders.
-- **Audio** uses the browser's Web Speech API, so voice quality depends on the device.
-- **D1 has no interactive transactions.** Multi-row writes go through `db.batch()`, which D1 runs atomically.
+- **No authentication.**
+  - Every request runs as the demo learner `alex_learns`, resolved in one place (`deps.get_learner`), so adding real accounts only means replacing that function.
+  - The learner starts partway through the first French unit with a 6-day streak, so every feature is visible right away.
+- **One shared account on the hosted demo.**
+  - Every visitor sees and changes the same learner; *Settings → Reset progress* restores the starting state.
+  - Starting a lesson only closes lessons left open for more than two hours, so two visitors (or two tabs) don't cut each other's lesson short.
+- **Generated content.**
+  - Words and sentences are written once per topic, and `build_seed.py` turns them into a fixed mix of all 5 exercise types.
+  - Each course has 3 units. Each unit has 4 lesson skills, a chest and a review.
+  - Across both courses that makes 78 lessons and 636 exercises.
+- **Solutions reach the browser.** This is what makes feedback instant. A modified client could see the answers, but it can't fake progress, because the server re-grades everything.
+- **Mocked features.** Gems and the shop work but cost nothing real. Super, speaking practice and friends are "coming soon" placeholders.
+- **Audio** uses the browser's built-in text-to-speech, so the voice depends on the device.
+- **Atomic writes.** D1 has no interactive transactions, so related writes are grouped into a single `db.batch()` call, which D1 applies atomically.
