@@ -5,11 +5,14 @@ A full-stack, gamified language-learning web app that recreates the Duolingo exp
 - **Live demo:** https://duolingo.sahilsidhu.pro
 - **Source:** https://github.com/SahilSidhu7/duolingo
 
+![The learning path](docs/screenshots/learn.png)
+
 > **Unofficial educational clone.** Built for a take-home assignment; not affiliated with or endorsed by Duolingo, Inc. None of Duolingo's artwork, fonts or sounds are used. The mascot ("Pip"), icons, favicon and course content are original, sounds are generated in the browser with WebAudio, and the font is the free Nunito.
 
 ## Contents
 
 - [Features](#features)
+- [Screenshots](#screenshots)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Running locally](#running-locally)
@@ -49,6 +52,32 @@ A full-stack, gamified language-learning web app that recreates the Duolingo exp
 - A responsive layout:
   - **Desktop:** a sidebar and a right-hand rail.
   - **Mobile:** a top stats bar, full-width popovers and a bottom navigation bar with every section.
+
+## Screenshots
+
+**Lesson player:** feedback appears the moment Check is pressed.
+
+| Correct answer | Wrong answer |
+|---|---|
+| ![Correct answer with the green feedback bar](docs/screenshots/lesson-correct.png) | ![Wrong answer showing the correct solution](docs/screenshots/lesson-wrong.png) |
+
+**End of a lesson, league and profile**
+
+| Lesson complete | Weekly league |
+|---|---|
+| ![Lesson complete screen with XP, accuracy and time](docs/screenshots/lesson-complete.png) | ![Bronze League leaderboard with the promotion zone](docs/screenshots/leaderboard.png) |
+
+| Profile | Dark mode |
+|---|---|
+| ![Profile with statistics and the weekly XP chart](docs/screenshots/profile.png) | ![The learning path in dark mode](docs/screenshots/dark-learn.png) |
+
+**Mobile**
+
+<p>
+  <img src="docs/screenshots/mobile-learn.png" alt="Learning path on a phone, with the bottom navigation bar" width="260">
+  &nbsp;
+  <img src="docs/screenshots/mobile-lesson-correct.png" alt="A lesson on a phone, after a correct answer" width="260">
+</p>
 
 ## Tech stack
 
