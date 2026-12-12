@@ -1,0 +1,20 @@
+[project]
+name = "lingo-api"
+version = "1.0.0"
+description = "FastAPI backend for Lingo (Cloudflare Python Worker + D1)"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+]
+
+[dependency-groups]
+dev = [
+    "workers-py",
+    "workers-runtime-sdk",
+    "uvicorn",
+    "pytest",
+    "httpx",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

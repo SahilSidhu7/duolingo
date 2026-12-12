@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lingo",
+  "main": "src/entry.py",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["python_workers"],
+
+  // Static Next.js export; /api/* is routed to FastAPI first.
+  "assets": {
+    "directory": "../frontend/out",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lingo",
+      "database_id": "dc79e96f-2b27-400d-abb2-013fa82a930d",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "routes": [{ "pattern": "duolingo.sahilsidhu.pro", "custom_domain": true }],
+
+  "observability": { "enabled": true }
+}

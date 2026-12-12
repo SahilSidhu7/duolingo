@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Semantic colors switch with the theme; brand colors are constant. */
+:root {
+  --bg: #ffffff;
+  --surface-2: #f7f7f7;
+  --line: #e5e5e5;
+  --ink: #4b4b4b;
+  --ink-strong: #3c3c3c;
+  --muted: #777777;
+  --faint: #afafaf;
+  --sel-bg: #ddf4ff;
+  --sel-line: #84d8ff;
+  --sel-ink: #1899d6;
+  --ok-bg: #d7ffb8;
+  --bad-bg: #ffdfe0;
+  --locked: #e5e5e5;
+  --locked-dark: #b7b7b7;
+}
+
+.dark {
+  --bg: #131f24;
+  --surface-2: #202f36;
+  --line: #37464f;
+  --ink: #f1f7fb;
+  --ink-strong: #f1f7fb;
+  --muted: #8fa3ad;
+  --faint: #52656d;
+  --sel-bg: #1f3440;
+  --sel-line: #3f85a7;
+  --sel-ink: #49c0f8;
+  --ok-bg: #202f36;
+  --bad-bg: #202f36;
+  --locked: #37464f;
+  --locked-dark: #2a3940;
+}
+
+@theme inline {
+  --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
+
+  --color-bg: var(--bg);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-strong: var(--ink-strong);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-sel-bg: var(--sel-bg);
+  --color-sel-line: var(--sel-line);
+  --color-sel-ink: var(--sel-ink);
+  --color-ok-bg: var(--ok-bg);
+  --color-bad-bg: var(--bad-bg);
+  --color-locked: var(--locked);
+  --color-locked-dark: var(--locked-dark);
+
+  --color-green: #58cc02;
+  --color-green-dark: #58a700;
+  --color-green-light: #89e219;
+  --color-blue: #1cb0f6;
+  --color-blue-dark: #1899d6;
+  --color-red: #ff4b4b;
+  --color-red-dark: #ea2b2b;
+  --color-gold: #ffc800;
+  --color-gold-dark: #e5a000;
+  --color-orange: #ff9600;
+  --color-orange-dark: #e08600;
+  --color-purple: #ce82ff;
+  --color-purple-dark: #a568cc;
+  --color-pink: #ff86d0;
+  --color-teal: #2bdcc5;
+
+  --animate-bob: bob 1.6s ease-in-out infinite;
+  --animate-shake: shake 0.35s ease-in-out;
+  --animate-pop: pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1);
+
+  @keyframes bob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  @keyframes pop {
+    0% { transform: scale(0.6); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The signature raised button: a solid bottom "shadow" that collapses when pressed. */
+.btn-3d {
+  box-shadow: 0 4px 0 var(--btn-shadow, var(--line));
+  transition: filter 0.1s, transform 0.05s, box-shadow 0.05s;
+}
+.btn-3d:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.btn-3d:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 var(--btn-shadow, var(--line));
+}
+
+/* Outlined cards / tiles that press like buttons. */
+.tile {
+  border: 2px solid var(--line);
+  border-bottom-width: 4px;
+  transition: transform 0.05s, border-color 0.1s, background-color 0.1s;
+}
+.tile:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+  margin-bottom: 2px;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
