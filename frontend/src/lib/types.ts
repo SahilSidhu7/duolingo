@@ -79,8 +79,18 @@ type ExerciseBase<T extends ExerciseType, P> = {
   type: T;
   prompt: string;
   payload: P;
+  solution: Solution;
   tts_text: string | null;
   tts_lang: string | null;
+};
+
+/** Correct answer, shipped with the exercise for instant feedback (the server re-grades). */
+export type Solution = {
+  display?: string;
+  option_id?: number;
+  answers?: string[];
+  answer?: string;
+  pairs?: Record<string, number>;
 };
 
 export type ExerciseResponse =

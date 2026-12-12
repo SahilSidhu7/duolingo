@@ -9,8 +9,9 @@ import { PageSpinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { useInvalidateProgress, useMe } from "@/hooks/queries";
 import { api, ApiError } from "@/lib/api";
+import { gradeLocally } from "@/lib/grading";
 import { sounds } from "@/lib/sound";
-import type { ExerciseResponse } from "@/lib/types";
+import type { ExerciseResponse, LessonSummary } from "@/lib/types";
 import { LessonComplete, StreakExtended } from "./EndScreens";
 import { ExerciseView, skipResponse } from "./exercises";
 import { LessonFooter } from "./LessonFooter";
@@ -29,6 +30,12 @@ export function LessonPlayer({ source }: { source: Source }) {
   const [quitOpen, setQuitOpen] = useState(false);
   const [refilling, setRefilling] = useState(false);
   const started = useRef(false);
+  // Answers are graded instantly in the browser, then recorded on the server one at a
+  // time through this chain, so the server always sees them in order.
+  const sync = useRef<Promise<unknown>>(Promise.resolve());
+  // Started as soon as the last exercise is solved, so the summary is usually ready
+  // by the time the learner presses Continue.
+  const completion = useRef<Promise<LessonSummary> | null>(null);
 
   const practice = source.kind === "practice";
   const exercise = state.queue[0];
@@ -43,20 +50,52 @@ export function LessonPlayer({ source }: { source: Source }) {
       .catch((e) => dispatch({ type: "failed", message: e instanceof ApiError ? e.message : "Something went wrong" }));
   }, [source]);
 
+  const record = useCallback(
+    (attemptId: number, exerciseId: number, response: ExerciseResponse, localCorrect: boolean) => {
+      const send = async () => {
+        for (let tries = 0; ; tries++) {
+          try {
+            return await api.answer(attemptId, exerciseId, response);
+          } catch (e) {
+            // Retry network blips; a real API error (4xx) won't fix itself.
+            if (tries >= 2 || (e instanceof ApiError && e.status < 500)) throw e;
+            await new Promise((r) => setTimeout(r, 600 * (tries + 1)));
+          }
+        }
+      };
+      sync.current = sync.current.then(send).then(
+        (server) => {
+          if (server.correct !== localCorrect) dispatch({ type: "synced", hearts: server.hearts });
+        },
+        (e) => {
+          dispatch({ type: "failed", message: e instanceof ApiError ? e.message : "Couldn't save your answers" });
+          throw e;
+        },
+      );
+      sync.current.catch(() => {}); // surfaced through the "failed" phase above
+    },
+    [],
+  );
+
   const submit = useCallback(
-    async (response: ExerciseResponse) => {
-      if (!state.attempt || !exercise) return;
-      dispatch({ type: "checking" });
-      try {
-        const result = await api.answer(state.attempt.attempt_id, exercise.id, response);
-        (result.correct ? sounds.correct : sounds.wrong)();
-        dispatch({ type: "checked", result });
-      } catch (e) {
-        toast({ title: "Couldn't check answer", body: e instanceof ApiError ? e.message : undefined, tone: "error" });
-        dispatch({ type: "checkFailed" });
+    (response: ExerciseResponse) => {
+      if (!state.attempt || !exercise || state.phase !== "answering") return;
+      const local = gradeLocally(exercise, response);
+      const lessonMode = state.attempt.mode === "lesson";
+      const hearts = lessonMode && !local.correct ? Math.max(0, state.hearts - 1) : state.hearts;
+      (local.correct ? sounds.correct : sounds.wrong)();
+      dispatch({
+        type: "checked",
+        result: { ...local, hearts, next_heart_at: null, out_of_hearts: lessonMode && hearts <= 0 },
+      });
+      const attemptId = state.attempt.attempt_id;
+      record(attemptId, exercise.id, response, local.correct);
+      if (local.correct && state.queue.length === 1) {
+        completion.current = sync.current.then(() => api.complete(attemptId));
+        completion.current.catch(() => {}); // handled when the summary is shown
       }
     },
-    [state.attempt, exercise, toast],
+    [state.attempt, state.phase, state.hearts, state.queue.length, exercise, record],
   );
 
   const check = useCallback(() => state.response && submit(state.response), [state.response, submit]);
@@ -66,8 +105,8 @@ export function LessonPlayer({ source }: { source: Source }) {
   // Every exercise solved → ask the server to award XP and streak.
   useEffect(() => {
     if (state.phase !== "finishing" || !state.attempt) return;
-    api
-      .complete(state.attempt.attempt_id)
+    const attemptId = state.attempt.attempt_id;
+    (completion.current ?? sync.current.then(() => api.complete(attemptId)))
       .then((summary) => {
         dispatch({ type: "finished", summary });
         invalidate();
@@ -96,15 +135,23 @@ export function LessonPlayer({ source }: { source: Source }) {
 
   const leave = async (to = "/learn/") => {
     if (state.attempt && state.phase !== "summary" && state.phase !== "streak") {
-      await api.quit(state.attempt.attempt_id).catch(() => {});
+      const attemptId = state.attempt.attempt_id;
+      // Let pending answers land first so hearts are right, but don't block navigation.
+      void sync.current
+        .catch(() => {})
+        .then(() => api.quit(attemptId))
+        .catch(() => {})
+        .finally(invalidate);
+    } else {
+      invalidate();
     }
-    invalidate();
     router.push(to);
   };
 
   const refill = async () => {
     setRefilling(true);
     try {
+      await sync.current; // the server must have recorded the lost hearts before refilling
       const updated = await api.refillHearts();
       dispatch({ type: "refilled", hearts: updated.hearts.count });
       void refetchMe();

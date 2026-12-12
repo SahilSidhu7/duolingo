@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Mascot } from "@/components/ui/Mascot";
 
 const SOON = [
-  { title: "Lingo Super", body: "Unlimited hearts, no ads and personalized review." },
+  { title: "Super Duolingo", body: "Unlimited hearts, no ads and personalized review." },
   { title: "Speaking & pronunciation", body: "Speech recognition exercises." },
   { title: "Friends", body: "Follow friends, send high-fives and join friend quests." },
   { title: "Guidebook", body: "Grammar tips and key phrases for every unit." },

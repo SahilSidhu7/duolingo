@@ -46,7 +46,8 @@ def test_demo_learner_is_seeded(client):
 def test_full_lesson_awards_xp_extends_streak_and_progresses_skill(client):
     skill = _active_skill(client)
     attempt = client.post(f"{API}/skills/{skill['id']}/attempts").json()
-    assert all("solution" not in json.dumps(e["payload"]) for e in attempt["exercises"])
+    # Solutions ship separately from the payload so the client can grade instantly.
+    assert all("solution" not in json.dumps(e["payload"]) and e["solution"] for e in attempt["exercises"])
     first = attempt["exercises"][0]
     wrong = client.post(f"{API}/attempts/{attempt['attempt_id']}/answers",
                         json={"exercise_id": first["id"], "response": _wrong(first)}).json()
@@ -122,3 +123,14 @@ def test_course_switch_leaderboard_profile_practice(client):
     assert practice["mode"] == "practice" and practice["exercises"]
     assert client.get(f"{API}/quests").json()[0]["key"] == "xp"
     assert client.post(f"{API}/shop/purchase", json={"item": "streak_freeze"}).json()["gems"] == 300
+
+
+def test_starting_a_second_lesson_keeps_the_first_one_open(client):
+    # The hosted demo shares one learner; two tabs must not cut each other's lesson short.
+    skill = _active_skill(client)
+    first = client.post(f"{API}/skills/{skill['id']}/attempts").json()
+    client.post(f"{API}/skills/{skill['id']}/attempts")
+    ex = first["exercises"][0]
+    r = client.post(f"{API}/attempts/{first['attempt_id']}/answers",
+                    json={"exercise_id": ex["id"], "response": _solve(client, ex)})
+    assert r.status_code == 200 and r.json()["correct"]

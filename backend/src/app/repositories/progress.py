@@ -63,10 +63,13 @@ async def attempt(db: Database, attempt_id: int, user_id: int) -> Row | None:
     return await db.fetch_one("SELECT * FROM lesson_attempts WHERE id = ? AND user_id = ?", (attempt_id, user_id))
 
 
-async def abandon_open_attempts(db: Database, user_id: int, now_iso: str) -> None:
+async def abandon_stale_attempts(db: Database, user_id: int, now_iso: str, started_before_iso: str) -> None:
+    """Close lessons left open long ago. Recent ones stay open, so two tabs (or two
+    visitors sharing the demo account) never cut each other's lesson short."""
     await db.execute(
-        "UPDATE lesson_attempts SET status = 'quit', finished_at = ? WHERE user_id = ? AND status = 'in_progress'",
-        (now_iso, user_id),
+        "UPDATE lesson_attempts SET status = 'quit', finished_at = ? "
+        "WHERE user_id = ? AND status = 'in_progress' AND started_at < ?",
+        (now_iso, user_id, started_before_iso),
     )
 
 

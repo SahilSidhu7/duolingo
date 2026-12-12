@@ -72,7 +72,7 @@ export default function ShopPage() {
         </div>
       ))}
       <div className="rounded-2xl border-2 border-line bg-gradient-to-br from-purple/15 to-blue/15 p-6">
-        <h2 className="text-xl font-black text-ink-strong">Lingo Super</h2>
+        <h2 className="text-xl font-black text-ink-strong">Super Duolingo</h2>
         <p className="text-muted">Unlimited hearts, no ads, and more. Subscriptions are coming soon.</p>
       </div>
     </div>

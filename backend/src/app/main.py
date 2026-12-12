@@ -38,9 +38,9 @@ def _in_worker() -> bool:
 
 def create_app(use_lifespan: bool = True) -> FastAPI:
     app = FastAPI(
-        title="Lingo API",
+        title="Duolingo clone API",
         version="1.0.0",
-        description="Backend for the Lingo language-learning app (lesson loop + gamification).",
+        description="Backend for the Duolingo-style language-learning app (lesson loop + gamification).",
         lifespan=lifespan if use_lifespan else None,
         docs_url=f"{API_PREFIX}/docs",
         openapi_url=f"{API_PREFIX}/openapi.json",

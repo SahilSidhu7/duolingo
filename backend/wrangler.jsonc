@@ -5,6 +5,10 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["python_workers"],
 
+  // Run the API next to the D1 database rather than at the visitor's edge location:
+  // each request makes several sequential queries, so this saves a long round trip per query.
+  "placement": { "region": "aws:ap-southeast-1" },
+
   // Static Next.js export; /api/* is routed to FastAPI first.
   "assets": {
     "directory": "../frontend/out",

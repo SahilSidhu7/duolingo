@@ -1,8 +1,8 @@
-# lingo: a Duolingo-style language learning app
+# Duolingo clone: a Duolingo-style language learning app
 
 **Live demo:** https://duolingo.sahilsidhu.pro
 
-lingo is a full-stack, gamified language-learning web app modelled on the Duolingo experience. It includes:
+This is a full-stack, gamified language-learning web app modelled on the Duolingo experience. It includes:
 - a learning path of units and skills, with a zig-zag node layout
 - a lesson player with 5 exercise types
 - XP, streaks with freezes, hearts with regeneration, a daily goal and gems
@@ -14,8 +14,8 @@ There are two courses:
 
 You switch between them with the flag in the top bar.
 
-> This is an unofficial educational clone built for a take-home assignment. It is not affiliated with Duolingo. All of these are original:
-> - the "lingo" wordmark and the "Pip" mascot
+> This is an unofficial educational clone built for a take-home assignment. It is not affiliated with or endorsed by Duolingo, Inc. The app carries the Duolingo name, but none of Duolingo's artwork is used. All of these are original:
+> - the text wordmark (set in Nunito) and the "Pip" mascot
 > - the icons, and sounds generated with WebAudio
 > - the course content
 >
@@ -44,15 +44,18 @@ flowchart LR
 ```
 
 - **Same origin, so no CORS.** One `wrangler deploy` ships both the frontend and the API.
+- **Placement next to the database.** `placement.region` in `wrangler.jsonc` runs the Worker in the cloud region nearest the D1 database (APAC) rather than at the visitor's edge location. Each API request makes several sequential queries, so this saves a long round trip per query.
 - **Layered backend** (`backend/src/app`):
   - `routers/` (HTTP) → `services/` (business rules) → `repositories/` (SQL) → `db.py`.
   - `db.py` defines a small `Database` protocol with two adapters. `D1Database` wraps the Worker binding; `SqliteDatabase` serves uvicorn and pytest. The same code runs in both places.
-- **Server-side grading.** Exercises reach the client without their solutions. Every answer is graded by the API, which then reveals the correct solution.
+- **Instant feedback, server-authoritative grading.** Each exercise is sent to the browser with its solution. `src/lib/grading.ts` mirrors the Python grader, so the green or red feedback bar appears the moment Check is pressed, with no network wait.
+  - Each answer is then sent to the API in the background, in order. The API re-grades it and alone decides hearts, XP and lesson completion; if it disagrees with the browser, the browser takes the server's heart count.
+  - The lesson result is saved as soon as the last exercise is solved, so the summary is ready when the learner presses Continue.
 - **Lazy, time-based state.** Heart regeneration, streak breaks and freezes, and bot leaderboard XP are all computed when they are read. This means no cron jobs are needed.
 - **Simulated days.** "Today" for a learner is the real date plus `users.day_offset`. *Settings → Simulate next day* lets you test streaks, freezes and the daily goal without waiting.
 - **Frontend:**
   - TanStack Query hooks (`src/hooks/queries.ts`) over a typed fetch client (`src/lib/api.ts`).
-  - The lesson player is a `useReducer` state machine: answering → checking → feedback → next, complete or failed. A wrong exercise is re-queued at the end of the lesson, as on Duolingo.
+  - The lesson player is a `useReducer` state machine: answering → feedback → next, complete or failed. A wrong exercise is re-queued at the end of the lesson, as on Duolingo.
 
 ### Repository layout
 
@@ -124,6 +127,7 @@ npx wrangler d1 migrations apply lingo --remote
 uv run pywrangler deploy
 ```
 
+- `npm run build` also runs `scripts/flatten-segments.mjs`. Next.js exports route prefetch data as nested folders, but the browser requests flat, dot-joined file names, so the script writes those copies. Without them every link prefetch returns 404.
 - `uv run pywrangler dev` runs the Worker locally against a local D1. Apply the migrations first with `--local`.
 - `wrangler.jsonc` binds the custom domain `duolingo.sahilsidhu.pro` as a Worker custom domain. The DNS zone is on Cloudflare.
 

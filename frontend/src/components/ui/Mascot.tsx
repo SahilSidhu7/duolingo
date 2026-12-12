@@ -1,4 +1,4 @@
-// "Pip" — Lingo's original mascot: a round lime-green sprout creature.
+// "Pip" — the app's original mascot: a round lime-green sprout creature.
 import clsx from "clsx";
 
 export type Mood = "happy" | "cheer" | "sad" | "think" | "wave";

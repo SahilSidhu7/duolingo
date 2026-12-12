@@ -23,7 +23,7 @@ export function isActive(pathname: string, href: string) {
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={clsx("select-none text-[32px] font-black lowercase tracking-tight text-green", className)}>lingo</span>
+    <span className={clsx("select-none text-[32px] font-black lowercase tracking-tight text-green", className)}>duolingo</span>
   );
 }
 

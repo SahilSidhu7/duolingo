@@ -116,7 +116,7 @@ export function RightRail() {
         <span>About</span>
         <span>Help</span>
         <span>Privacy</span>
-        <span className="w-full text-center normal-case">Lingo is an unofficial educational clone project.</span>
+        <span className="w-full text-center normal-case">Unofficial educational clone, not affiliated with Duolingo, Inc.</span>
       </footer>
     </aside>
   );

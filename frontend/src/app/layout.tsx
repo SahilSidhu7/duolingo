@@ -10,7 +10,7 @@ const nunito = Nunito({
 });
 
 export const metadata: Metadata = {
-  title: "Lingo — learn French and English for free",
+  title: "Duolingo — learn French and English for free",
   description: "A playful, gamified language-learning app. Unofficial educational clone project.",
 };
 

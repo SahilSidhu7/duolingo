@@ -37,6 +37,7 @@ export type LessonAction =
   | { type: "checkFailed" }
   | { type: "continue" }
   | { type: "refilled"; hearts: number }
+  | { type: "synced"; hearts: number }
   | { type: "finished"; summary: LessonSummary }
   | { type: "showStreak" };
 
@@ -106,6 +107,9 @@ export function lessonReducer(state: LessonState, action: LessonAction): LessonS
     }
     case "refilled":
       return { ...state, hearts: action.hearts, outOfHearts: false };
+    case "synced":
+      // The server disagreed with the instant local grade: trust its heart count.
+      return { ...state, hearts: action.hearts, outOfHearts: state.outOfHearts || action.hearts <= 0 };
     case "finished":
       return { ...state, phase: "summary", summary: action.summary };
     case "showStreak":

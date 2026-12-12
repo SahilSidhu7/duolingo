@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from typing import Any
 
 from .. import clock
@@ -23,12 +24,18 @@ PRACTICE_SIZE = 8
 
 
 def public_exercise(row: Row) -> dict[str, Any]:
-    """What the client may see before answering (never the solution)."""
+    """What the client receives for one exercise.
+
+    The solution is included so the browser can show feedback instantly, without a
+    network round trip. The server still re-grades every submitted answer and alone
+    decides hearts, XP and completion, so a tampered client gains nothing.
+    """
     return {
         "id": row["id"],
         "type": row["type"],
         "prompt": row["prompt"],
         "payload": json.loads(row["payload_json"]),
+        "solution": json.loads(row["solution_json"]),
         "tts_text": row["tts_text"],
         "tts_lang": row["tts_lang"],
     }
@@ -47,6 +54,14 @@ async def course_path_states(db: Database, learner: Learner, course_id: int) -> 
 def _require_hearts(learner: Learner) -> None:
     if learner.hearts.hearts <= 0:
         raise Conflict("out_of_hearts", "You have no hearts left")
+
+
+STALE_ATTEMPT = timedelta(hours=2)
+
+
+async def _abandon_stale(db: Database, learner: Learner) -> None:
+    cutoff = clock.iso(learner.now - STALE_ATTEMPT)
+    await progress_repo.abandon_stale_attempts(db, learner.id, learner.now_iso, cutoff)
 
 
 def _attempt_view(attempt_id: int, mode: str, exercises: list[Row], learner: Learner,
@@ -78,7 +93,7 @@ async def start_skill(db: Database, learner: Learner, skill_id: int) -> dict[str
     lesson = await content_repo.lesson_by_position(db, skill_id, position)
     assert lesson is not None
     exercises = await content_repo.exercises_for_lesson(db, lesson["id"])
-    await progress_repo.abandon_open_attempts(db, learner.id, learner.now_iso)
+    await _abandon_stale(db, learner)
     attempt_id = await progress_repo.create_attempt(
         db, learner.id, lesson["id"], "lesson", [e["id"] for e in exercises], learner.now_iso)
     return _attempt_view(attempt_id, "lesson", exercises, learner, skill, position)
@@ -90,7 +105,7 @@ async def start_practice(db: Database, learner: Learner) -> dict[str, Any]:
     if not pool:
         raise DomainError("nothing_to_practice", "Complete a lesson first to unlock practice")
     exercises = await content_repo.exercises_by_ids(db, [int(p["id"]) for p in pool])
-    await progress_repo.abandon_open_attempts(db, learner.id, learner.now_iso)
+    await _abandon_stale(db, learner)
     attempt_id = await progress_repo.create_attempt(
         db, learner.id, exercises[0]["lesson_id"], "practice", [e["id"] for e in exercises], learner.now_iso)
     return _attempt_view(attempt_id, "practice", exercises, learner, None, None)
