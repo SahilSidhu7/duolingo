@@ -50,7 +50,14 @@ export function LearningPath({ path }: { path: Path }) {
                   onClick={() => setSelected(selected === skill.id ? null : skill.id)}
                 />
                 <AnimatePresence>
-                  {selected === skill.id && <SkillPopover skill={skill} unit={unit} onClose={() => setSelected(null)} />}
+                  {selected === skill.id && (
+                    <SkillPopover
+                      skill={skill}
+                      unit={unit}
+                      offset={PATH_OFFSETS[i % PATH_OFFSETS.length]}
+                      onClose={() => setSelected(null)}
+                    />
+                  )}
                 </AnimatePresence>
               </div>
             ))}
@@ -72,7 +79,22 @@ export function LearningPath({ path }: { path: Path }) {
   );
 }
 
-function SkillPopover({ skill, unit, onClose }: { skill: PathSkill; unit: PathUnit; onClose: () => void }) {
+/**
+ * The popover is centered on the path rather than on its node (nodes zig-zag up to
+ * 70px off center), so on a phone it never runs into the screen edge; the arrow
+ * still points at the node.
+ */
+function SkillPopover({
+  skill,
+  unit,
+  offset,
+  onClose,
+}: {
+  skill: PathSkill;
+  unit: PathUnit;
+  offset: number;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const toast = useToast();
   const invalidate = useInvalidateProgress();
@@ -131,15 +153,16 @@ function SkillPopover({ skill, unit, onClose }: { skill: PathSkill; unit: PathUn
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -8, scale: 0.95 }}
       transition={{ duration: 0.15 }}
-      className="absolute left-1/2 top-[108px] z-30 w-[300px] -translate-x-1/2"
+      className="absolute top-[108px] z-30 w-[min(300px,calc(100vw-2rem))] -translate-x-1/2"
+      style={{ left: `calc(50% - ${offset}px)` }}
     >
       <div
         className="relative rounded-2xl p-4 text-left"
         style={{ background: locked ? "var(--surface-2)" : t.bg, border: locked ? "2px solid var(--line)" : undefined }}
       >
         <span
-          className="absolute -top-2 left-1/2 h-4 w-4 -translate-x-1/2 rotate-45"
-          style={{ background: locked ? "var(--surface-2)" : t.bg }}
+          className="absolute -top-2 h-4 w-4 -translate-x-1/2 rotate-45"
+          style={{ left: `calc(50% + ${offset}px)`, background: locked ? "var(--surface-2)" : t.bg }}
         />
         <h3 className={"text-lg font-black " + (locked ? "text-faint" : "text-white")}>{title}</h3>
         <p className={"mb-3 " + (locked ? "text-faint" : "text-white/90")}>{subtitle}</p>

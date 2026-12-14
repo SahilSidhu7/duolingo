@@ -11,16 +11,19 @@ export default function PracticePage() {
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-[28px] font-black text-ink-strong">Practice Hub</h1>
-      <div className="flex items-center gap-5 rounded-2xl border-2 border-line p-6">
+      {/* Phones stack the icon above the text so the button keeps one line. */}
+      <div className="flex flex-col items-start gap-4 rounded-2xl border-2 border-line p-5 sm:flex-row sm:items-center sm:gap-5 sm:p-6">
         <NavPractice size={72} />
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <h2 className="text-xl font-black text-ink-strong">Mistakes review</h2>
           <p className="mb-4 text-muted">
             Practice the exercises you got wrong and words from completed levels. Practice never costs hearts — and earns
             you one back!
           </p>
           <Link href="/lesson/?practice=1">
-            <Button variant="secondary">Start practice +5 XP</Button>
+            <Button variant="secondary" className="whitespace-nowrap">
+              Start practice +5 XP
+            </Button>
           </Link>
         </div>
       </div>

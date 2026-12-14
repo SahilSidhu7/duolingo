@@ -110,7 +110,7 @@ export default function SettingsPage() {
         <h2 className="mb-1 text-xl font-black text-ink-strong">Time travel (demo tools)</h2>
         <p className="mb-4 text-muted">
           Simulate the passing of days to test streaks, daily goals and heart regeneration. Simulated date:{" "}
-          <span className="font-extrabold text-ink-strong">{me.today}</span>
+          <span className="whitespace-nowrap font-extrabold text-ink-strong">{me.today}</span>
           {me.day_offset > 0 && ` (+${me.day_offset} day${me.day_offset > 1 ? "s" : ""})`}
         </p>
         <div className="flex flex-wrap gap-3">
