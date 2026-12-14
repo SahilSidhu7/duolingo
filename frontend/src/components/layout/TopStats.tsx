@@ -29,9 +29,11 @@ export function TopStats({ className }: { className?: string }) {
 
   if (!me) return <div className={clsx("h-12", className)} />;
 
-  const item = (key: Exclude<Panel, null>, content: React.ReactNode, label: string) => (
+  // Panels are anchored to the whole bar, not to their icon: the left icons open
+  // left-aligned and the right icons right-aligned, so a panel never hangs past
+  // the bar's edge (where the page column would clip it).
+  const item = (key: Exclude<Panel, null>, content: React.ReactNode, label: string, side: "left" | "right") => (
     <div
-      className="relative"
       onPointerEnter={(e) => e.pointerType === "mouse" && setOpen(key)}
       onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(null)}
     >
@@ -46,7 +48,12 @@ export function TopStats({ className }: { className?: string }) {
       </button>
       {open === key && (
         // Phones: a full-width sheet under the top bar, so no panel hangs off-screen.
-        <div className="fixed inset-x-3 top-14 z-30 pt-2 md:absolute md:inset-x-auto md:right-0 md:top-full md:w-[340px]">
+        <div
+          className={clsx(
+            "fixed inset-x-3 top-14 z-30 pt-2 md:absolute md:inset-x-auto md:top-full md:w-[340px] md:max-w-full",
+            side === "left" ? "md:left-0" : "md:right-0",
+          )}
+        >
           <div className="rounded-2xl border-2 border-line bg-bg p-5 shadow-xl">
             {key === "course" && <CoursePanel />}
             {key === "streak" && <StreakPanel />}
@@ -59,8 +66,8 @@ export function TopStats({ className }: { className?: string }) {
   );
 
   return (
-    <div ref={ref} className={clsx("flex items-center justify-between gap-1", className)}>
-      {item("course", <Flag code={me.active_course?.flag ?? "fr"} size={32} />, "Courses")}
+    <div ref={ref} className={clsx("relative flex items-center justify-between gap-1", className)}>
+      {item("course", <Flag code={me.active_course?.flag ?? "fr"} size={32} />, "Courses", "left")}
       {item(
         "streak",
         <>
@@ -68,6 +75,7 @@ export function TopStats({ className }: { className?: string }) {
           <span className={me.streak.active_today ? "text-orange" : "text-faint"}>{me.streak.count}</span>
         </>,
         "Streak",
+        "left",
       )}
       {item(
         "gems",
@@ -76,6 +84,7 @@ export function TopStats({ className }: { className?: string }) {
           <span className="text-blue">{me.gems}</span>
         </>,
         "Gems",
+        "right",
       )}
       {item(
         "hearts",
@@ -84,6 +93,7 @@ export function TopStats({ className }: { className?: string }) {
           <span className="text-red">{me.hearts.count}</span>
         </>,
         "Hearts",
+        "right",
       )}
     </div>
   );
